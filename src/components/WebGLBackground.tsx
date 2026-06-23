@@ -11,6 +11,7 @@ import * as THREE from "three";
 // ─── SIMPLEX NOISE VERTEX SHADER (Mountain Terrain) ───
 const terrainVertShader = `
 uniform float uTime;
+uniform vec2 uNoiseOffset;
 varying float vElevation;
 varying vec2 vUv;
 varying vec3 vWorldPos;
@@ -37,34 +38,45 @@ float noise(vec2 p) {
 float fbm(vec2 p, float t) {
   float n = 0.0;
   
-  // Octave 1 - main shape
-  float h1 = noise(p * 0.03 + vec2(t * 0.03, t * 0.015));
+  // Octave 1 - main shape (large ridges)
+  float h1 = noise(p * 0.02 + vec2(t * 0.015, t * 0.007));
   float r1 = 1.0 - abs(h1 * 2.0 - 1.0);
-  n += r1 * r1 * 5.0;
+  n += r1 * r1 * 6.5;
   
-  // Octave 2 - detail
-  float h2 = noise(p * 0.07 - vec2(t * 0.015, t * 0.03));
+  // Octave 2 - secondary detailed ridges
+  float h2 = noise(p * 0.05 - vec2(t * 0.02, t * 0.01));
   float r2 = 1.0 - abs(h2 * 2.0 - 1.0);
-  n += r2 * r2 * 2.5;
+  // Ridge details are amplified near peaks (r1 is high)
+  n += r2 * r2 * 3.5 * (r1 * 0.7 + 0.3);
   
-  // Octave 3 - fine cracks
-  float h3 = noise(p * 0.15 + vec2(0.0, t * 0.05));
+  // Octave 3 - smaller bumps
+  float h3 = noise(p * 0.12 + vec2(0.0, t * 0.03));
   float r3 = 1.0 - abs(h3 * 2.0 - 1.0);
-  n += r3 * r3 * 1.0;
+  n += r3 * r3 * 1.5 * (r2 * 0.5 + 0.5);
   
-  // Offset to have both valleys (negative) and mountains (positive)
-  return n - 3.2;
+  // Octave 4 - micro crack texture
+  float h4 = noise(p * 0.3 + vec2(t * 0.04, -t * 0.04));
+  float r4 = 1.0 - abs(h4 * 2.0 - 1.0);
+  n += r4 * 0.55 * (r3 * 0.4 + 0.6);
+  
+  // Valley/peak balancing offset
+  return n - 4.5;
 }
 
 void main(){
   vec3 pos = position;
   float t = uTime * 0.8;
   
-  float elevation = fbm(pos.xy, t);
+  // Evaluate the noise function with offset
+  float elevation = fbm(pos.xy + uNoiseOffset, t);
   
-  // Mountain-like shape: more elevation in center
+  // Mountain-like shape: falloff towards edges
   float dist = length(pos.xy) * 0.08;
-  elevation *= max(0.0, 1.0 - dist * 0.3);
+  elevation *= max(0.0, 1.0 - dist * 0.28);
+  
+  // Add some high frequency rocky noise that doesn't animate too much
+  float rockyDetail = noise((pos.xy + uNoiseOffset) * 0.8) * 0.12 + noise((pos.xy + uNoiseOffset) * 2.2) * 0.04;
+  elevation += rockyDetail * smoothstep(0.0, 1.0, elevation + 1.5);
   
   pos.z += elevation;
   vElevation = elevation;
@@ -97,18 +109,31 @@ void main(){
   // Wrap diffuse lighting slightly to give a soft, painted look (typical of stylized shaders)
   diffuse = diffuse * 0.5 + 0.5;
 
-  // Elevation-based coloring (ridge-like)
-  vec3 lowColor = mix(vec3(0.08, 0.15, 0.12), vec3(0.02, 0.04, 0.03), uDimRatio); // deep dark green-blue
-  vec3 midColor = mix(vec3(0.20, 0.35, 0.22), vec3(0.04, 0.08, 0.05), uDimRatio); // mid moss green
-  vec3 highColor = mix(vec3(0.42, 0.58, 0.30), vec3(0.09, 0.14, 0.07), uDimRatio); // bright yellow-green
-  vec3 peakColor = mix(vec3(0.68, 0.76, 0.45), vec3(0.15, 0.20, 0.11), uDimRatio); // sunny peaks
+  // Dark rocky cliff color
+  vec3 cliffColor = mix(vec3(0.06, 0.08, 0.11), vec3(0.015, 0.018, 0.022), uDimRatio); // dark slate grey
+  
+  // Elevation-based base coloring (ridge-like)
+  vec3 lowColor = mix(vec3(0.07, 0.13, 0.12), vec3(0.015, 0.03, 0.025), uDimRatio); // deep dark green-blue
+  vec3 midColor = mix(vec3(0.16, 0.28, 0.22), vec3(0.03, 0.06, 0.05), uDimRatio); // mid moss green
+  vec3 highColor = mix(vec3(0.32, 0.48, 0.30), vec3(0.06, 0.10, 0.06), uDimRatio); // yellow-green
+  vec3 peakColor = mix(vec3(0.65, 0.85, 0.75), vec3(0.12, 0.18, 0.15), uDimRatio); // snowy cyan-white
   
   float e = vElevation;
-  vec3 col;
-  if(e < -0.5) col = lowColor;
-  else if(e < 0.5) { float t = (e + 0.5) / 1.0; col = mix(lowColor, midColor, t); }
-  else if(e < 1.5) { float t = (e - 0.5) / 1.0; col = mix(midColor, highColor, t); }
-  else { float t = clamp((e - 1.5) / 1.5, 0.0, 1.0); col = mix(highColor, peakColor, t); }
+  vec3 baseCol;
+  if(e < -0.5) baseCol = lowColor;
+  else if(e < 0.5) { float t = (e + 0.5) / 1.0; baseCol = mix(lowColor, midColor, t); }
+  else if(e < 1.8) { float t = (e - 0.5) / 1.3; baseCol = mix(midColor, highColor, t); }
+  else { float t = clamp((e - 1.8) / 1.5, 0.0, 1.0); baseCol = mix(highColor, peakColor, t); }
+  
+  // Blend with cliff color on steep slopes (normal.z is low in local Z-up system)
+  float steepness = 1.0 - normal.z; // 0.0 = flat, 1.0 = vertical cliff
+  float cliffFactor = smoothstep(0.15, 0.42, steepness);
+  vec3 col = mix(baseCol, cliffColor, cliffFactor);
+  
+  // Add a glowing highlight to flat peak ridges (high elevation AND flat slope)
+  float peakGlow = smoothstep(1.0, 3.0, e) * smoothstep(0.75, 0.95, normal.z);
+  vec3 glowColor = mix(vec3(0.2, 0.95, 0.6), vec3(0.04, 0.20, 0.12), uDimRatio); // emerald cyan glow
+  col = mix(col, glowColor, peakGlow * 0.65);
   
   // Apply lighting
   col *= diffuse;
@@ -318,11 +343,13 @@ varying vec2 vUv;
 varying float vElevation;
 
 void main() {
-  vec3 col = vec3(0.2, 0.85, 0.55); // neon cyan-green glow
+  // Glow slightly more on the peaks
+  float peakFactor = smoothstep(-1.0, 2.5, vElevation);
+  vec3 col = mix(vec3(0.1, 0.5, 0.35), vec3(0.25, 0.9, 0.6), peakFactor); // brighter green at peaks
   
   float fogDist = length(vUv - 0.5) * 2.0;
   float alpha = 1.0 - clamp(fogDist * 0.85, 0.0, 1.0);
-  alpha = pow(alpha, 1.2) * 0.12 * (1.0 - uDimRatio * 0.6);
+  alpha = pow(alpha, 1.2) * (0.07 + peakFactor * 0.11) * (1.0 - uDimRatio * 0.6);
   
   gl_FragColor = vec4(col, alpha);
 }
@@ -332,8 +359,10 @@ void main() {
 function TerrainMesh({ dimRatio }: { dimRatio: number }) {
   const meshRef1 = useRef<THREE.Mesh>(null);
   const meshRef2 = useRef<THREE.Mesh>(null);
-  const matRef = useRef<THREE.ShaderMaterial>(null);
-  const matWireRef = useRef<THREE.ShaderMaterial>(null);
+  const matRef1 = useRef<THREE.ShaderMaterial>(null);
+  const matRef2 = useRef<THREE.ShaderMaterial>(null);
+  const matWireRef1 = useRef<THREE.ShaderMaterial>(null);
+  const matWireRef2 = useRef<THREE.ShaderMaterial>(null);
   const clockRef = useRef(0);
 
   const SKY_0 = useMemo(() => new THREE.Color("#1a2a35"), []);
@@ -341,7 +370,7 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
   const DIMMED_0 = useMemo(() => new THREE.Color("#0a0e14"), []);
   const DIMMED_1 = useMemo(() => new THREE.Color("#06080c"), []);
 
-  const uniforms = useMemo(
+  const uniformsFore = useMemo(
     () => ({
       uTime: { value: 0 },
       uSkyColor0: { value: new THREE.Color("#1a2a35") },
@@ -349,27 +378,63 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
       uFogNear: { value: 1800 },
       uFogFar: { value: 2500 },
       uDimRatio: { value: 0 },
+      uNoiseOffset: { value: new THREE.Vector2(0.0, 0.0) },
     }),
     []
   );
 
-  const geo = useMemo(() => new THREE.PlaneGeometry(24, 24, 128, 128), []);
+  const uniformsBack = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uSkyColor0: { value: new THREE.Color("#1a2a35") },
+      uSkyColor1: { value: new THREE.Color("#0d1520") },
+      uFogNear: { value: 1800 },
+      uFogFar: { value: 2500 },
+      uDimRatio: { value: 0 },
+      uNoiseOffset: { value: new THREE.Vector2(35.0, 12.0) },
+    }),
+    []
+  );
+
+  const geo = useMemo(() => new THREE.PlaneGeometry(24, 24, 256, 256), []);
 
   useFrame((_, delta) => {
     clockRef.current += delta;
-    if (matRef.current) {
-      matRef.current.uniforms.uTime.value = clockRef.current;
-      matRef.current.uniforms.uDimRatio.value = dimRatio;
-      matRef.current.uniforms.uSkyColor0.value
+    
+    // Update Foreground Solid
+    if (matRef1.current) {
+      matRef1.current.uniforms.uTime.value = clockRef.current;
+      matRef1.current.uniforms.uDimRatio.value = dimRatio;
+      matRef1.current.uniforms.uSkyColor0.value
         .copy(SKY_0)
         .lerp(DIMMED_0, dimRatio);
-      matRef.current.uniforms.uSkyColor1.value
+      matRef1.current.uniforms.uSkyColor1.value
         .copy(SKY_1)
         .lerp(DIMMED_1, dimRatio);
     }
-    if (matWireRef.current) {
-      matWireRef.current.uniforms.uTime.value = clockRef.current;
-      matWireRef.current.uniforms.uDimRatio.value = dimRatio;
+    
+    // Update Background Solid
+    if (matRef2.current) {
+      matRef2.current.uniforms.uTime.value = clockRef.current;
+      matRef2.current.uniforms.uDimRatio.value = dimRatio;
+      matRef2.current.uniforms.uSkyColor0.value
+        .copy(SKY_0)
+        .lerp(DIMMED_0, dimRatio);
+      matRef2.current.uniforms.uSkyColor1.value
+        .copy(SKY_1)
+        .lerp(DIMMED_1, dimRatio);
+    }
+
+    // Update Foreground Wire
+    if (matWireRef1.current) {
+      matWireRef1.current.uniforms.uTime.value = clockRef.current;
+      matWireRef1.current.uniforms.uDimRatio.value = dimRatio;
+    }
+
+    // Update Background Wire
+    if (matWireRef2.current) {
+      matWireRef2.current.uniforms.uTime.value = clockRef.current;
+      matWireRef2.current.uniforms.uDimRatio.value = dimRatio;
     }
     
     const rotX = -Math.PI / 3.5;
@@ -386,10 +451,10 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
       {/* 🏔️ Foreground Range (Solid) */}
       <mesh ref={meshRef1} geometry={geo} position={[0, -1.2, 0]} scale={[1.8, 1.8, 1.8]} frustumCulled={false}>
         <shaderMaterial
-          ref={matRef}
+          ref={matRef1}
           vertexShader={terrainVertShader}
           fragmentShader={terrainFragShader}
-          uniforms={uniforms}
+          uniforms={uniformsFore}
           side={THREE.DoubleSide}
           transparent={true}
         />
@@ -398,10 +463,10 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
       {/* 🟩 Foreground Grid (Wireframe Overlay) */}
       <mesh geometry={geo} position={[0, -1.19, 0]} scale={[1.8, 1.8, 1.8]} rotation={[-Math.PI / 3.5, 0, 0]} frustumCulled={false}>
         <shaderMaterial
-          ref={matWireRef}
+          ref={matWireRef1}
           vertexShader={terrainVertShader}
           fragmentShader={wireFragShader}
-          uniforms={uniforms}
+          uniforms={uniformsFore}
           side={THREE.DoubleSide}
           transparent={true}
           wireframe={true}
@@ -412,9 +477,10 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
       {/* 🏔️ Background Range (Solid) - Offset, Taller, pushed back in Z */}
       <mesh ref={meshRef2} geometry={geo} position={[3.2, -1.6, -5.0]} scale={[2.2, 2.2, 2.5]} frustumCulled={false}>
         <shaderMaterial
+          ref={matRef2}
           vertexShader={terrainVertShader}
           fragmentShader={terrainFragShader}
-          uniforms={uniforms}
+          uniforms={uniformsBack}
           side={THREE.DoubleSide}
           transparent={true}
         />
@@ -423,9 +489,10 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
       {/* 🟩 Background Grid (Wireframe Overlay) */}
       <mesh geometry={geo} position={[3.2, -1.59, -5.0]} scale={[2.2, 2.2, 2.5]} rotation={[-Math.PI / 3.5, 0, 0]} frustumCulled={false}>
         <shaderMaterial
+          ref={matWireRef2}
           vertexShader={terrainVertShader}
           fragmentShader={wireFragShader}
-          uniforms={uniforms}
+          uniforms={uniformsBack}
           side={THREE.DoubleSide}
           transparent={true}
           wireframe={true}
