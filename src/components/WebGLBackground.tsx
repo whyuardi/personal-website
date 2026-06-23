@@ -406,6 +406,7 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
   );
 
   const geo = useMemo(() => new THREE.PlaneGeometry(24, 24, 256, 256), []);
+  const geoWire = useMemo(() => new THREE.PlaneGeometry(24, 24, 48, 48), []);
 
   useFrame((_, delta) => {
     clockRef.current += delta;
@@ -469,8 +470,8 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
         />
       </mesh>
 
-      {/* 🟩 Foreground Grid (Wireframe Overlay) */}
-      <mesh geometry={geo} position={[0, -1.19, 0]} scale={[1.8, 1.8, 1.8]} rotation={[-Math.PI / 3.5, 0, 0]} frustumCulled={false}>
+      {/* 🟩 Foreground Grid (Wireframe Overlay) - Spaced out low-res wireframe */}
+      <mesh geometry={geoWire} position={[0, -1.19, 0]} scale={[1.8, 1.8, 1.8]} rotation={[-Math.PI / 3.5, 0, 0]} frustumCulled={false}>
         <shaderMaterial
           ref={matWireRef1}
           vertexShader={terrainVertShader}
@@ -495,8 +496,8 @@ function TerrainMesh({ dimRatio }: { dimRatio: number }) {
         />
       </mesh>
 
-      {/* 🟩 Background Grid (Wireframe Overlay) */}
-      <mesh geometry={geo} position={[3.2, -1.59, -5.0]} scale={[2.2, 2.2, 2.5]} rotation={[-Math.PI / 3.5, 0, 0]} frustumCulled={false}>
+      {/* 🟩 Background Grid (Wireframe Overlay) - Spaced out low-res wireframe */}
+      <mesh geometry={geoWire} position={[3.2, -1.59, -5.0]} scale={[2.2, 2.2, 2.5]} rotation={[-Math.PI / 3.5, 0, 0]} frustumCulled={false}>
         <shaderMaterial
           ref={matWireRef2}
           vertexShader={terrainVertShader}
@@ -935,17 +936,21 @@ function Scene({
 }) {
   const { camera } = useThree();
   const dimRatio = useRef(0);
+  const smoothScroll = useRef(0);
+  const currentLook = useRef(new THREE.Vector3(0, 1.0, -1.0));
 
   const camPoints = useMemo(() => [
-    { pos: new THREE.Vector3(0, 2.2, 8.5), look: new THREE.Vector3(0, 1.4, 0) },     // Hero
-    { pos: new THREE.Vector3(-3.2, 2.0, 7.8), look: new THREE.Vector3(0.6, 1.2, 0) }, // About
-    { pos: new THREE.Vector3(3.2, 1.4, 6.2), look: new THREE.Vector3(-0.6, 0.9, 0) }, // Projects
-    { pos: new THREE.Vector3(0, 0.9, 4.2), look: new THREE.Vector3(0, 0.6, 0) },     // Expertise
-    { pos: new THREE.Vector3(0, 0.5, 3.2), look: new THREE.Vector3(0, 1.5, 0) },     // Contact/Footer
+    { pos: new THREE.Vector3(0, 3.8, 9.8), look: new THREE.Vector3(0, 1.0, -1.0) },     // Hero
+    { pos: new THREE.Vector3(-2.0, 3.4, 8.5), look: new THREE.Vector3(0.5, 0.8, -2.5) }, // About
+    { pos: new THREE.Vector3(2.0, 3.0, 7.2), look: new THREE.Vector3(-0.5, 0.6, -4.0) }, // Projects
+    { pos: new THREE.Vector3(0, 2.5, 5.8), look: new THREE.Vector3(0, 0.4, -5.5) },     // Expertise
+    { pos: new THREE.Vector3(0, 1.8, 4.2), look: new THREE.Vector3(0, 0.6, -7.0) },     // Contact/Footer
   ], []);
 
   useFrame((state) => {
-    const scroll = scrollProgress.current;
+    // Interpolate the scroll ratio with inertial lag
+    smoothScroll.current += (scrollProgress.current - smoothScroll.current) * 0.045;
+    const scroll = smoothScroll.current;
 
     // Segment index and local interpolation factor (t)
     const segment = Math.min(Math.floor(scroll * 4), 3);
@@ -957,16 +962,18 @@ function Scene({
     const targetPos = new THREE.Vector3().lerpVectors(p0.pos, p1.pos, t);
     const targetLook = new THREE.Vector3().lerpVectors(p0.look, p1.look, t);
 
-    // Smooth camera interpolation
+    // Smooth camera position interpolation
     camera.position.lerp(targetPos, 0.05);
 
-    // Mouse parallax offset
-    const mx = (state.pointer.x || 0) * 0.25;
-    const my = (state.pointer.y || 0) * 0.15;
+    // Mouse parallax offset (added directly to position)
+    const mx = (state.pointer.x || 0) * 0.4;
+    const my = (state.pointer.y || 0) * 0.25;
     camera.position.x += mx;
     camera.position.y += my;
 
-    camera.lookAt(targetLook);
+    // Smoothly interpolate lookAt target vector
+    currentLook.current.lerp(targetLook, 0.08);
+    camera.lookAt(currentLook.current);
 
     // Dim ratio (sky darkens as you scroll)
     const targetDim = Math.min(scroll * 2.5, 1);

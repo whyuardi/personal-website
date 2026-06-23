@@ -17,37 +17,37 @@ const WebGLBackground = dynamic(
 // ─── DATA ───
 const projects = [
   {
-    title: "SIX Network DeFi",
-    desc: "DeFi platform on SIX Protocol ecosystem — swap, stake, yield farming.",
-    tags: ["Web3", "DeFi", "React"],
+    title: "Gemfund",
+    desc: "Web3 Crowdfunding App with AI Fraud Detection, integrating smart contracts on Ethereum Sepolia and Gemini API.",
+    tags: ["Flutter", "Dart", "Gemini API", "Ethereum", "Web3"],
   },
   {
-    title: "NFT Marketplace",
-    desc: "Full-stack NFT marketplace with wallet integration and smart contracts.",
-    tags: ["Solidity", "Next.js", "Web3"],
+    title: "Siaprak",
+    desc: "Vocational Internship Monitoring App to streamline communication between students, schools, and industry partners.",
+    tags: ["Kotlin", "REST API", "Firebase", "React.js"],
   },
   {
-    title: "Mobile Banking App",
-    desc: "Secure mobile banking experience with biometric auth and real-time transactions.",
-    tags: ["React Native", "TypeScript", "Firebase"],
+    title: "BioFace",
+    desc: "Facial Skin Disease Detection App utilizing TensorFlow Lite for real-time on-device machine learning inference.",
+    tags: ["Kotlin", "TensorFlow Lite", "Retrofit", "MVVM"],
   },
 ];
 
 const expertise = [
   {
-    title: "Mobile",
-    subtitle: "Native & cross-platform mobile apps with React Native and Flutter. Smooth animations, offline-first.",
+    title: "Mobile Development",
+    subtitle: "Native Android apps with Kotlin/MVVM and cross-platform apps with Flutter/Dart. Offline-first architectures.",
     icon: "mobile",
   },
   {
-    title: "Web3",
-    subtitle: "DeFi protocols, smart contracts, NFT marketplaces. Building the decentralized future.",
-    icon: "web3",
+    title: "AI & Machine Learning",
+    subtitle: "Integrating Gemini API and deploying TensorFlow Lite models for on-device real-time machine learning inference.",
+    icon: "ai",
   },
   {
-    title: "Full-stack",
-    subtitle: "End-to-end web applications with Next.js, Node.js, PostgreSQL. API design & cloud deployment.",
-    icon: "fullstack",
+    title: "IT Support & Systems",
+    subtitle: "Hardware & software troubleshooting, network maintenance (LAN), system monitoring, and IT infrastructure.",
+    icon: "it",
   },
 ];
 
@@ -100,7 +100,7 @@ export default function Home() {
           <section id="home-hero" className="section" style={{ minHeight: "100vh" }}>
             <div className="section__content">
               <SectionReveal delay={0.3}>
-                <p className="kicker">Creative Developer.</p>
+                <p className="kicker">Mobile Developer & IT Support.</p>
               </SectionReveal>
               <SectionReveal delay={0.5}>
                 <h1 className="title">Ardhi<span className="italic-serif">a</span>nsyah</h1>
@@ -137,10 +137,9 @@ export default function Home() {
 
               <SectionReveal delay={0.3}>
                 <p className="body1 description">
-                  IT Support Specialist turned creative developer from Yogyakarta.
-                  I build mobile apps, Web3 protocols, and full-stack platforms
-                  that blend function with stunning design. Currently exploring the 
-                  intersection of blockchain technology and user experience.
+                  Informatics graduate from Universitas Teknologi Yogyakarta. IT Support Specialist 
+                  turned Mobile Developer. I build native Android apps with Kotlin and cross-platform apps 
+                  with Flutter, integrating Web3 networks and AI systems.
                 </p>
               </SectionReveal>
             </div>
@@ -150,7 +149,7 @@ export default function Home() {
           <section id="home-evernet" className="section" style={{ minHeight: "120vh" }}>
             <div className="section__content">
               <SectionReveal>
-                <p className="subtitle" style={{ marginBottom: "0.5rem" }}>Where creativity</p>
+                <p className="subtitle" style={{ marginBottom: "0.5rem" }}>Where code</p>
                 <h2 className="title">Flows</h2>
               </SectionReveal>
 
@@ -250,10 +249,9 @@ export default function Home() {
 
               <SectionReveal delay={0.2}>
                 <p className="body1 description" style={{ marginTop: "1.5rem" }}>
-                  From setting up IT infrastructure at PT Indo Makmur Mandiri
-                  to crafting mobile DeFi experiences — every step has been about
-                  solving real problems with technology. 4+ years of building,
-                  breaking, and rebuilding digital products.
+                  From resolving network issues to architecting Kotlin and Flutter mobile apps. 
+                  My professional journey is centered on technical troubleshooting, machine learning integrations, 
+                  and Web3 development.
                 </p>
               </SectionReveal>
 
@@ -269,19 +267,24 @@ export default function Home() {
                 }}>
                   {[
                     {
-                      role: "Mobile Developer",
-                      company: "SIX Network",
-                      period: "2023 — Present",
+                      role: "IT Support Officer",
+                      company: "PT Benua Green Energy",
+                      period: "Jun 2026 — Present",
                     },
                     {
-                      role: "IT Support Specialist",
-                      company: "PT Indo Makmur Mandiri",
-                      period: "2022 — 2023",
+                      role: "Mobile Developer Cohort",
+                      company: "Bangkit Academy (Google, GoTo, Traveloka)",
+                      period: "Sep 2024 — Jan 2025",
                     },
                     {
-                      role: "Freelance Developer",
-                      company: "Self-employed",
-                      period: "2021 — 2022",
+                      role: "Academic Accreditation Assistant",
+                      company: "Universitas Teknologi Yogyakarta",
+                      period: "Feb 2024 — Nov 2024",
+                    },
+                    {
+                      role: "IT Support",
+                      company: "Seven Computer",
+                      period: "Feb 2021 — May 2021",
                     },
                   ].map((exp, i) => (
                     <SectionReveal key={exp.role} delay={0.35 + i * 0.1}>
@@ -315,8 +318,8 @@ export default function Home() {
                     <span style={{ display: "block" }}>Every Skill</span>
                   </h2>
                   <p className="body1" style={{ marginTop: "1rem" }}>
-                    Looking for a developer who can ship mobile apps, build Web3 protocols,
-                    and design systems from scratch? Let&apos;s build something extraordinary.
+                    Looking for a developer who can ship Kotlin/Flutter mobile apps, build Web3 integrations, 
+                    and handle complete system & network infrastructures? Let&apos;s talk.
                   </p>
                   <a
                     href="mailto:ardhiansyahwahyu@gmail.com"
@@ -347,7 +350,7 @@ export default function Home() {
               </SectionReveal>
               <SectionReveal delay={0.2}>
                 <div className="btn2" style={{ marginTop: "2rem" }}>
-                  <a href="https://linkedin.com/in/ardhiansyah" target="_blank" rel="noopener noreferrer">
+                  <a href="https://linkedin.com/in/wahyuardi" target="_blank" rel="noopener noreferrer">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                       <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
                     </svg>
@@ -368,7 +371,7 @@ export default function Home() {
                   </a>
                 </div>
               </SectionReveal>
-
+ 
               <SectionReveal delay={0.3}>
                 <p className="body2" style={{ marginTop: "3rem" }}>
                   © {new Date().getFullYear()} Ardhiansyah. Yogyakarta, Indonesia.
