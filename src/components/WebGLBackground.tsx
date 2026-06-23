@@ -38,29 +38,27 @@ float noise(vec2 p) {
 float fbm(vec2 p, float t) {
   float n = 0.0;
   
-  // Octave 1 - main shape (large ridges)
-  float h1 = noise(p * 0.02 + vec2(t * 0.015, t * 0.007));
+  // Octave 1 - main shape (elevated frequency for 3D peaks)
+  float h1 = noise(p * 0.08 + vec2(t * 0.015, t * 0.007));
   float r1 = 1.0 - abs(h1 * 2.0 - 1.0);
-  n += r1 * r1 * 6.5;
+  n += r1 * r1 * 1.0;
   
   // Octave 2 - secondary detailed ridges
-  float h2 = noise(p * 0.05 - vec2(t * 0.02, t * 0.01));
+  float h2 = noise(p * 0.18 - vec2(t * 0.02, t * 0.01));
   float r2 = 1.0 - abs(h2 * 2.0 - 1.0);
-  // Ridge details are amplified near peaks (r1 is high)
-  n += r2 * r2 * 3.5 * (r1 * 0.7 + 0.3);
+  n += r2 * r2 * 0.5 * (r1 * 0.7 + 0.3);
   
   // Octave 3 - smaller bumps
-  float h3 = noise(p * 0.12 + vec2(0.0, t * 0.03));
+  float h3 = noise(p * 0.4 + vec2(0.0, t * 0.03));
   float r3 = 1.0 - abs(h3 * 2.0 - 1.0);
-  n += r3 * r3 * 1.5 * (r2 * 0.5 + 0.5);
+  n += r3 * r3 * 0.25 * (r2 * 0.5 + 0.5);
   
   // Octave 4 - micro crack texture
-  float h4 = noise(p * 0.3 + vec2(t * 0.04, -t * 0.04));
+  float h4 = noise(p * 0.9 + vec2(t * 0.04, -t * 0.04));
   float r4 = 1.0 - abs(h4 * 2.0 - 1.0);
-  n += r4 * 0.55 * (r3 * 0.4 + 0.6);
+  n += r4 * 0.125 * (r3 * 0.4 + 0.6);
   
-  // Valley/peak balancing offset
-  return n - 4.5;
+  return n;
 }
 
 void main(){
@@ -68,15 +66,24 @@ void main(){
   float t = uTime * 0.8;
   
   // Evaluate the noise function with offset
-  float elevation = fbm(pos.xy + uNoiseOffset, t);
+  float n = fbm(pos.xy + uNoiseOffset, t);
   
-  // Mountain-like shape: falloff towards edges
-  float dist = length(pos.xy) * 0.08;
-  elevation *= max(0.0, 1.0 - dist * 0.28);
+  // Canyon/Valley mask: 0 in the center (where lake and light beams are), 1 on the sides (left/right)
+  float xDist = abs(pos.x);
+  float valleyFloor = smoothstep(1.5, 7.5, xDist);
   
-  // Add some high frequency rocky noise that doesn't animate too much
+  // Fade out at outer boundaries of the plane to avoid clipping borders
+  float edgeFade = smoothstep(12.0, 8.5, length(pos.xy));
+  
+  // Height scale: 0 in the middle, up to 5.0 on the left/right sides
+  float heightScale = valleyFloor * edgeFade * 5.0;
+  
+  // Calculate elevation
+  float elevation = (n - 0.3) * heightScale;
+  
+  // Add rocky micro-details that scale with mountain height
   float rockyDetail = noise((pos.xy + uNoiseOffset) * 0.8) * 0.12 + noise((pos.xy + uNoiseOffset) * 2.2) * 0.04;
-  elevation += rockyDetail * smoothstep(0.0, 1.0, elevation + 1.5);
+  elevation += rockyDetail * valleyFloor;
   
   pos.z += elevation;
   vElevation = elevation;
@@ -109,41 +116,43 @@ void main(){
   // Wrap diffuse lighting slightly to give a soft, painted look (typical of stylized shaders)
   diffuse = diffuse * 0.5 + 0.5;
 
-  // Dark rocky cliff color
-  vec3 cliffColor = mix(vec3(0.06, 0.08, 0.11), vec3(0.015, 0.018, 0.022), uDimRatio); // dark slate grey
+  // Rocky cliff color (steep areas) - visible slate blue-grey
+  vec3 cliffColor = mix(vec3(0.12, 0.16, 0.22), vec3(0.03, 0.04, 0.06), uDimRatio);
   
-  // Elevation-based base coloring (ridge-like)
-  vec3 lowColor = mix(vec3(0.07, 0.13, 0.12), vec3(0.015, 0.03, 0.025), uDimRatio); // deep dark green-blue
-  vec3 midColor = mix(vec3(0.16, 0.28, 0.22), vec3(0.03, 0.06, 0.05), uDimRatio); // mid moss green
-  vec3 highColor = mix(vec3(0.32, 0.48, 0.30), vec3(0.06, 0.10, 0.06), uDimRatio); // yellow-green
-  vec3 peakColor = mix(vec3(0.65, 0.85, 0.75), vec3(0.12, 0.18, 0.15), uDimRatio); // snowy cyan-white
+  // Elevation-based base coloring (emerald/moss mountain palette)
+  vec3 lowColor = mix(vec3(0.10, 0.22, 0.20), vec3(0.025, 0.05, 0.045), uDimRatio); // valley moss
+  vec3 midColor = mix(vec3(0.20, 0.40, 0.30), vec3(0.04, 0.10, 0.075), uDimRatio); // mid slopes
+  vec3 highColor = mix(vec3(0.38, 0.62, 0.42), vec3(0.08, 0.16, 0.11), uDimRatio); // upper ridges
+  vec3 peakColor = mix(vec3(0.72, 0.90, 0.82), vec3(0.15, 0.22, 0.20), uDimRatio); // snowy cyan-white
   
   float e = vElevation;
   vec3 baseCol;
-  if(e < -0.5) baseCol = lowColor;
-  else if(e < 0.5) { float t = (e + 0.5) / 1.0; baseCol = mix(lowColor, midColor, t); }
-  else if(e < 1.8) { float t = (e - 0.5) / 1.3; baseCol = mix(midColor, highColor, t); }
+  if(e < -0.2) baseCol = lowColor;
+  else if(e < 0.6) { float t = (e + 0.2) / 0.8; baseCol = mix(lowColor, midColor, t); }
+  else if(e < 1.8) { float t = (e - 0.6) / 1.2; baseCol = mix(midColor, highColor, t); }
   else { float t = clamp((e - 1.8) / 1.5, 0.0, 1.0); baseCol = mix(highColor, peakColor, t); }
   
   // Blend with cliff color on steep slopes (normal.z is low in local Z-up system)
   float steepness = 1.0 - normal.z; // 0.0 = flat, 1.0 = vertical cliff
-  float cliffFactor = smoothstep(0.15, 0.42, steepness);
+  float cliffFactor = smoothstep(0.12, 0.40, steepness);
   vec3 col = mix(baseCol, cliffColor, cliffFactor);
   
   // Add a glowing highlight to flat peak ridges (high elevation AND flat slope)
   float peakGlow = smoothstep(1.0, 3.0, e) * smoothstep(0.75, 0.95, normal.z);
-  vec3 glowColor = mix(vec3(0.2, 0.95, 0.6), vec3(0.04, 0.20, 0.12), uDimRatio); // emerald cyan glow
+  vec3 glowColor = mix(vec3(0.25, 0.98, 0.65), vec3(0.05, 0.22, 0.14), uDimRatio); // emerald cyan glow
   col = mix(col, glowColor, peakGlow * 0.65);
   
-  // Apply lighting
-  col *= diffuse;
+  // Apply lighting with ambient floor to prevent black silhouettes
+  vec3 ambientLight = mix(vec3(0.08, 0.12, 0.16), vec3(0.015, 0.02, 0.03), uDimRatio);
+  col = col * diffuse + ambientLight * (1.0 - diffuse);
   
   // Add blueish ambient light reflection from the sky
-  col += mix(vec3(0.03, 0.06, 0.12), vec3(0.0), uDimRatio) * (normal.z * 0.5 + 0.5);
+  col += mix(vec3(0.04, 0.08, 0.18), vec3(0.0), uDimRatio) * (normal.z * 0.5 + 0.5);
   
-  // Add a soft glowing atmosphere/fog at the bottom of the valleys
-  float valleyFog = smoothstep(1.5, -1.0, vElevation);
-  col = mix(col, mix(vec3(0.15, 0.25, 0.35), vec3(0.04, 0.06, 0.08), uDimRatio), valleyFog * 0.45);
+  // Volumetric canyon mist: glowing blue-cyan mist in the center valley (X near 0)
+  float canyonMist = smoothstep(5.0, 0.0, abs(vWorldPos.x)) * smoothstep(2.5, -1.2, vElevation);
+  vec3 mistColor = mix(vec3(0.12, 0.28, 0.32), vec3(0.02, 0.06, 0.08), uDimRatio);
+  col = mix(col, mistColor, canyonMist * 0.55);
   
   // Fog - fade to transparent at edges
   float fogDist = length(vUv - 0.5) * 2.0;
@@ -345,11 +354,11 @@ varying float vElevation;
 void main() {
   // Glow slightly more on the peaks
   float peakFactor = smoothstep(-1.0, 2.5, vElevation);
-  vec3 col = mix(vec3(0.1, 0.5, 0.35), vec3(0.25, 0.9, 0.6), peakFactor); // brighter green at peaks
+  vec3 col = mix(vec3(0.08, 0.45, 0.30), vec3(0.20, 0.85, 0.55), peakFactor); // brighter green at peaks
   
   float fogDist = length(vUv - 0.5) * 2.0;
   float alpha = 1.0 - clamp(fogDist * 0.85, 0.0, 1.0);
-  alpha = pow(alpha, 1.2) * (0.07 + peakFactor * 0.11) * (1.0 - uDimRatio * 0.6);
+  alpha = pow(alpha, 1.2) * (0.04 + peakFactor * 0.07) * (1.0 - uDimRatio * 0.6);
   
   gl_FragColor = vec4(col, alpha);
 }
@@ -966,9 +975,9 @@ function Scene({
 
   return (
     <>
-      <ambientLight intensity={0.15} color="#3a5a6a" />
-      <directionalLight position={[3, 8, 4]} intensity={0.4} color="#aaccdd" />
-      <pointLight position={[0, 5, 0]} intensity={0.15} color="#5588aa" />
+      <ambientLight intensity={0.35} color="#2b4a5a" />
+      <directionalLight position={[5, 12, 6]} intensity={0.85} color="#cceeff" />
+      <pointLight position={[0, 6, -2]} intensity={0.3} color="#66aaff" />
 
       <SkyDome dimRatio={dimRatio.current} />
       <TerrainMesh dimRatio={dimRatio.current} />
